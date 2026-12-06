@@ -30,8 +30,8 @@ class MainActivity:ComponentActivity(){
  var contactName by remember{mutableStateOf(prefs.getString("contact_name","")?:"")}
  var protectedNumber by remember{mutableStateOf(prefs.getString("number","")?:"")}
  var message by remember{mutableStateOf("")}
- var isDialer by remember{mutableStateOf(Build.VERSION.SDK_INT>=29 && getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_DIALER)==true)}
  val roleManager=if(Build.VERSION.SDK_INT>=29)getSystemService(RoleManager::class.java) else null
+ var isDialer by remember{mutableStateOf(Build.VERSION.SDK_INT>=29 && roleManager?.isRoleHeld(RoleManager.ROLE_DIALER)==true)}
  val roleLauncher=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){isDialer=Build.VERSION.SDK_INT>=29&&roleManager?.isRoleHeld(RoleManager.ROLE_DIALER)==true;message=if(isDialer)"PrivateCall برنامه پیش‌فرض تماس شد" else "انتخاب PrivateCall را تأیید کن"}
  val contactLauncher=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){res->
  if(res.resultCode==RESULT_OK){val uri:Uri?=res.data?.data;if(uri!=null){var n="";var p="";val c:Cursor?=contentResolver.query(uri,arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,ContactsContract.CommonDataKinds.Phone.NUMBER),null,null,null);c?.use{if(it.moveToFirst()){n=it.getString(0)?:"";p=it.getString(1)?:""}}
