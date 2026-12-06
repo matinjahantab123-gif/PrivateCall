@@ -14,7 +14,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import java.security.MessageDigest
 
-private fun pinHash(value: String): String = MessageDigest.getInstance("SHA-256")\n    .digest(value.toByteArray())\n    .joinToString("") { "%02x".format(it) }
+private fun pinHash(value: String): String = MessageDigest.getInstance("SHA-256")
+    .digest(value.toByteArray())
+    .joinToString("") { "%02x".format(it) }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
