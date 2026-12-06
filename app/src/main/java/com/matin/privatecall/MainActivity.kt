@@ -1,12 +1,11 @@
 package com.matin.privatecall
-
-import android.Manifest
-import android.app.Activity
+import android.app.role.RoleManager
 import android.content.Intent
-import android.net.Uri
+import android.database.Cursor
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
+import android.provider.ContactsContract
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -21,116 +20,36 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import java.security.MessageDigest
-
-private fun pinHash(value: String): String = MessageDigest.getInstance("SHA-256")
-    .digest(value.toByteArray())
-    .joinToString("") { "%02x".format(it) }
-
-class MainActivity : ComponentActivity() {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        val prefs = getSharedPreferences("privatecall", MODE_PRIVATE)
-        setContent {
-            MaterialTheme(colorScheme = darkColorScheme(
-                primary = androidx.compose.ui.graphics.Color(0xFF8DA2FF),
-                background = androidx.compose.ui.graphics.Color(0xFF101522),
-                surface = androidx.compose.ui.graphics.Color(0xFF1A2233)
-            )) {
-                var savedPin by remember { mutableStateOf(prefs.getString("pin", null)) }
-                var unlocked by remember { mutableStateOf(savedPin == null) }
-                var pin by remember { mutableStateOf("") }
-                var number by remember { mutableStateOf(prefs.getString("number", "") ?: "") }
-                var message by remember { mutableStateOf("") }
-                val permissionLauncher = rememberLauncherForActivityResult(
-                    ActivityResultContracts.RequestMultiplePermissions()
-                ) { result ->
-                    message = if (result.values.all { it }) "مجوزهای تماس و اعلان فعال شد" else "برای کارکرد درست، مجوزهای درخواستی را فعال کن"
-                }
-
-                Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    Column(
-                        modifier = Modifier.fillMaxSize().padding(24.dp),
-                        verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text("PrivateCall", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
-                        Spacer(Modifier.height(8.dp))
-                        Text("قفل حریم خصوصی", style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.height(28.dp))
-
-                        if (!unlocked) {
-                            Text("رمز ورود را وارد کن")
-                            Spacer(Modifier.height(12.dp))
-                            OutlinedTextField(
-                                value = pin, onValueChange = { pin = it.take(8); message = "" },
-                                label = { Text("رمز") },
-                                visualTransformation = PasswordVisualTransformation(),
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                                singleLine = true
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            Button(onClick = {
-                                if (pinHash(pin) == savedPin) { unlocked = true; pin = "" }
-                                else message = "رمز واردشده درست نیست"
-                            }) { Text("ورود") }
-                            if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.error)
-                        } else {
-                            Text(if (savedPin == null) "برای شروع یک رمز ۴ تا ۸ رقمی تعیین کن" else "شماره‌ای را که می‌خواهی محافظت شود وارد کن")
-                            Spacer(Modifier.height(12.dp))
-                            if (savedPin == null) {
-                                OutlinedTextField(
-                                    value = pin, onValueChange = { pin = it.filter(Char::isDigit).take(8) },
-                                    label = { Text("رمز جدید") },
-                                    visualTransformation = PasswordVisualTransformation(),
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                                    singleLine = true
-                                )
-                                Spacer(Modifier.height(12.dp))
-                                Button(onClick = {
-                                    if (pin.length in 4..8) {
-                                        prefs.edit().putString("pin", pinHash(pin)).apply()
-                                        savedPin = pinHash(pin); pin = ""; message = "رمز ذخیره شد"
-                                    } else message = "رمز باید ۴ تا ۸ رقم باشد"
-                                }) { Text("ذخیره رمز") }
-                            } else {
-                                OutlinedTextField(
-                                    value = number, onValueChange = { number = it.take(20) },
-                                    label = { Text("شماره موردنظر") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                                    singleLine = true,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                Spacer(Modifier.height(12.dp))
-                                Button(onClick = {
-                                    prefs.edit().putString("number", number.trim()).apply()
-                                    message = "شماره ذخیره شد"
-                                }) { Text("ذخیره شماره") }
-                                Spacer(Modifier.height(10.dp))
-                                Button(onClick = {
-                                    val permissions = mutableListOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG)
-                                    if (Build.VERSION.SDK_INT >= 33) permissions.add(Manifest.permission.POST_NOTIFICATIONS)
-                                    permissionLauncher.launch(permissions.toTypedArray())
-                                }) { Text("فعال‌سازی مجوز تماس و اعلان") }
-                                if (Build.VERSION.SDK_INT >= 34) {
-                                    OutlinedButton(onClick = {
-                                        startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
-                                            data = Uri.parse("package:$packageName")
-                                        })
-                                    }) { Text("اجازه نمایش تمام‌صفحه") }
-                                }
-                                Spacer(Modifier.height(8.dp))
-                                OutlinedButton(onClick = { unlocked = false }) { Text("قفل برنامه") }
-                            }
-                            if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.height(18.dp))
-                            Text(
-                                "هنگام تماس شماره ذخیره‌شده، اعلان تمام‌صفحه رمز نمایش داده می‌شود. در صورت محدودیت نسخه اندروید یا اپراتور، ممکن است فقط اعلان تماس نمایش داده شود.",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
+private fun pinHash(value:String)=MessageDigest.getInstance("SHA-256").digest(value.toByteArray()).joinToString(""){"%02x".format(it)}
+class MainActivity:ComponentActivity(){
+ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);val prefs=getSharedPreferences("privatecall",MODE_PRIVATE)
+ setContent { MaterialTheme(colorScheme=darkColorScheme()){
+ var savedPin by remember{mutableStateOf(prefs.getString("pin",null))}
+ var unlocked by remember{mutableStateOf(savedPin==null)}
+ var pin by remember{mutableStateOf("")}
+ var contactName by remember{mutableStateOf(prefs.getString("contact_name","")?:"")}
+ var protectedNumber by remember{mutableStateOf(prefs.getString("number","")?:"")}
+ var message by remember{mutableStateOf("")}
+ var isDialer by remember{mutableStateOf(Build.VERSION.SDK_INT>=29 && getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_DIALER)==true)}
+ val roleManager=if(Build.VERSION.SDK_INT>=29)getSystemService(RoleManager::class.java) else null
+ val roleLauncher=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){isDialer=Build.VERSION.SDK_INT>=29&&roleManager?.isRoleHeld(RoleManager.ROLE_DIALER)==true;message=if(isDialer)"PrivateCall برنامه پیش‌فرض تماس شد" else "انتخاب PrivateCall را تأیید کن"}
+ val contactLauncher=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){res->
+ if(res.resultCode==RESULT_OK){val uri:Uri?=res.data?.data;if(uri!=null){var n="";var p="";val c:Cursor?=contentResolver.query(uri,arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,ContactsContract.CommonDataKinds.Phone.NUMBER),null,null,null);c?.use{if(it.moveToFirst()){n=it.getString(0)?:"";p=it.getString(1)?:""}}
+ if(p.isNotBlank()){contactName=n;protectedNumber=p;prefs.edit().putString("contact_name",n).putString("number",p).apply();message="مخاطب انتخاب و ذخیره شد"}else message="شماره‌ای برای مخاطب پیدا نشد"}}}
+ val contactPermission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->if(granted)contactLauncher.launch(Intent(Intent.ACTION_PICK,ContactsContract.CommonDataKinds.Phone.CONTENT_URI))else message="اجازه دسترسی به مخاطبین لازم است"}
+ Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background){Column(Modifier.fillMaxSize().padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){
+ Text("PrivateCall",style=MaterialTheme.typography.headlineLarge);Text("قفل تماس با انتخاب مخاطب")
+ Spacer(Modifier.height(22.dp))
+ if(!unlocked){Text("رمز ورود برنامه");OutlinedTextField(pin,{pin=it.filter(Char::isDigit).take(8)},label={Text("رمز")},visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword));Button(onClick={if(pinHash(pin)==savedPin){unlocked=true;pin=""}else message="رمز اشتباه است"}){Text("ورود")}}
+ else if(savedPin==null){Text("یک رمز ۴ تا ۸ رقمی تعیین کن");OutlinedTextField(pin,{pin=it.filter(Char::isDigit).take(8)},label={Text("رمز جدید")},visualTransformation=PasswordVisualTransformation(),keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.NumberPassword));Button(onClick={if(pin.length in 4..8){val h=pinHash(pin);prefs.edit().putString("pin",h).apply();savedPin=h;pin="";message="رمز ذخیره شد"}else message="رمز باید ۴ تا ۸ رقم باشد"}){Text("ذخیره رمز")}}
+ else {Text("مخاطب محافظت‌شده");Text(if(contactName.isNotBlank())"$contactName • $protectedNumber" else "هنوز مخاطبی انتخاب نشده")
+ Button(onClick={if(checkSelfPermission(android.Manifest.permission.READ_CONTACTS)==android.content.pm.PackageManager.PERMISSION_GRANTED)contactLauncher.launch(Intent(Intent.ACTION_PICK,ContactsContract.CommonDataKinds.Phone.CONTENT_URI))else contactPermission.launch(android.Manifest.permission.READ_CONTACTS)},modifier=Modifier.fillMaxWidth()){Text("انتخاب از مخاطبین")}
+ Spacer(Modifier.height(12.dp))
+ Button(onClick={if(Build.VERSION.SDK_INT>=29&&roleManager?.isRoleAvailable(RoleManager.ROLE_DIALER)==true)roleLauncher.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_DIALER))else message="انتخاب برنامه پیش‌فرض تماس در این نسخه پشتیبانی نمی‌شود"},modifier=Modifier.fillMaxWidth()){Text(if(isDialer)"PrivateCall برنامه پیش‌فرض تماس است" else "تنظیم PrivateCall به‌عنوان برنامه تماس")}
+ Text("برای نمایش رمز قبل از پاسخ، PrivateCall باید برنامه پیش‌فرض تماس گوشی باشد.",style=MaterialTheme.typography.bodySmall)
+ TextButton(onClick={unlocked=false}){Text("قفل تنظیمات")}
+ }
+ if(message.isNotBlank())Text(message,color=MaterialTheme.colorScheme.primary)
+ }}}
+ }
 }
