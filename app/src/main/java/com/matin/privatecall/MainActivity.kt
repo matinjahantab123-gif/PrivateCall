@@ -12,6 +12,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import java.security.MessageDigest
+
+private fun pinHash(value: String): String = MessageDigest.getInstance("SHA-256")\n    .digest(value.toByteArray())\n    .joinToString("") { "%02x".format(it) }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,7 +55,7 @@ class MainActivity : ComponentActivity() {
                             )
                             Spacer(Modifier.height(12.dp))
                             Button(onClick = {
-                                if (pin == savedPin) { unlocked = true; pin = "" }
+                                if (pinHash(pin) == savedPin) { unlocked = true; pin = "" }
                                 else message = "رمز واردشده درست نیست"
                             }) { Text("ورود") }
                             if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.error)
@@ -70,8 +73,8 @@ class MainActivity : ComponentActivity() {
                                 Spacer(Modifier.height(12.dp))
                                 Button(onClick = {
                                     if (pin.length in 4..8) {
-                                        prefs.edit().putString("pin", pin).apply()
-                                        savedPin = pin; pin = ""; message = "رمز ذخیره شد"
+                                        prefs.edit().putString("pin", pinHash(pin)).apply()
+                                        savedPin = pinHash(pin); pin = ""; message = "رمز ذخیره شد"
                                     } else message = "رمز باید ۴ تا ۸ رقم باشد"
                                 }) { Text("ذخیره رمز") }
                             } else {
