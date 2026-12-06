@@ -107,7 +107,7 @@ class MainActivity : ComponentActivity() {
                                 }) { Text("ذخیره شماره") }
                                 Spacer(Modifier.height(10.dp))
                                 Button(onClick = {
-                                    val permissions = mutableListOf(Manifest.permission.READ_PHONE_STATE)
+                                    val permissions = mutableListOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG)
                                     if (Build.VERSION.SDK_INT >= 33) permissions.add(Manifest.permission.POST_NOTIFICATIONS)
                                     permissionLauncher.launch(permissions.toTypedArray())
                                 }) { Text("فعال‌سازی مجوز تماس و اعلان") }
