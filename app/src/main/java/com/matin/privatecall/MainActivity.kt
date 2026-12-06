@@ -1,8 +1,16 @@
 package com.matin.privatecall
 
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -33,6 +41,11 @@ class MainActivity : ComponentActivity() {
                 var pin by remember { mutableStateOf("") }
                 var number by remember { mutableStateOf(prefs.getString("number", "") ?: "") }
                 var message by remember { mutableStateOf("") }
+                val permissionLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestMultiplePermissions()
+                ) { result ->
+                    message = if (result.values.all { it }) "مجوزهای تماس و اعلان فعال شد" else "برای کارکرد درست، مجوزهای درخواستی را فعال کن"
+                }
 
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Column(
@@ -62,7 +75,7 @@ class MainActivity : ComponentActivity() {
                             }) { Text("ورود") }
                             if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.error)
                         } else {
-                            Text(if (savedPin == null) "برای شروع یک رمز ۴ تا ۸ رقمی تعیین کن" else "برنامه باز است")
+                            Text(if (savedPin == null) "برای شروع یک رمز ۴ تا ۸ رقمی تعیین کن" else "شماره‌ای را که می‌خواهی محافظت شود وارد کن")
                             Spacer(Modifier.height(12.dp))
                             if (savedPin == null) {
                                 OutlinedTextField(
@@ -92,14 +105,26 @@ class MainActivity : ComponentActivity() {
                                     prefs.edit().putString("number", number.trim()).apply()
                                     message = "شماره ذخیره شد"
                                 }) { Text("ذخیره شماره") }
+                                Spacer(Modifier.height(10.dp))
+                                Button(onClick = {
+                                    val permissions = mutableListOf(Manifest.permission.READ_PHONE_STATE)
+                                    if (Build.VERSION.SDK_INT >= 33) permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+                                    permissionLauncher.launch(permissions.toTypedArray())
+                                }) { Text("فعال‌سازی مجوز تماس و اعلان") }
+                                if (Build.VERSION.SDK_INT >= 34) {
+                                    OutlinedButton(onClick = {
+                                        startActivity(Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT).apply {
+                                            data = Uri.parse("package:$packageName")
+                                        })
+                                    }) { Text("اجازه نمایش تمام‌صفحه") }
+                                }
                                 Spacer(Modifier.height(8.dp))
                                 OutlinedButton(onClick = { unlocked = false }) { Text("قفل برنامه") }
                             }
                             if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.height(18.dp))
                             Text(
-                                "نسخه آزمایشی: فعلاً فقط ورود با رمز و ذخیره شماره را انجام می‌دهد. " +
-                                "قفل‌کردن تماس و پیامک در برنامه‌های اصلی سامسونگ هنوز پیاده‌سازی نشده است.",
+                                "هنگام تماس شماره ذخیره‌شده، اعلان تمام‌صفحه رمز نمایش داده می‌شود. در صورت محدودیت نسخه اندروید یا اپراتور، ممکن است فقط اعلان تماس نمایش داده شود.",
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
